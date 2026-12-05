@@ -10,7 +10,7 @@
 
 ## 怎么打开
 
-- 在线游玩（无需安装任何东西）：[▶ 飞进梵高的田野](https://nekoinneko.github.io/van-gogh-field/)，点开就能玩，支持手机和电脑。
+- 在线游玩（无需安装任何东西）：[▶ 飞进梵高的田野](https://nekoinekoi.github.io/van-gogh-field/)，点开就能玩，支持手机和电脑。
 - 直接双击 `dist/index.html`，用 Chrome 或 Edge 打开就能玩（单文件，支持 `file://`）。
 - 或者起一个本地服务：`npm run serve`，然后访问 `http://localhost:5173`。
 
