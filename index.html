@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>飞进梵高的田野</title>
+<style>
+  /* Colour board: 60% linen canvas, 30% raw-umber ink, 10% chrome yellow.
+     Vermilion appears only on the finish state. No gradients, no glow. */
+  :root {
+    --linen: #f2e8d0;
+    --linen-deep: #e4d6b4;
+    --ink: #4a3b2c;
+    --ink-soft: rgba(74, 59, 44, 0.62);
+    --ink-faint: rgba(74, 59, 44, 0.28);
+    --ochre: #d99a1e;
+    --ochre-light: #f0c456;
+    --vermilion: #bf4a2a;
+    --han: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+    --latin: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c6ddf0; }
+  body { font-family: var(--han); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .hud { position: fixed; z-index: 5; user-select: none; }
+  .label {
+    background: var(--linen);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(74, 59, 44, 0.035) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(74, 59, 44, 0.03) 0 1px, transparent 1px 3px);
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    box-shadow: 0 1px 0 rgba(74, 59, 44, 0.3);
+  }
+  .label::after {
+    content: ""; position: absolute; inset: 3px; pointer-events: none;
+    border: 1px solid var(--ink-faint);
+  }
+
+  #count {
+    top: 16px; left: 18px; display: flex; align-items: center; gap: 10px;
+    padding: 7px 16px 7px 11px;
+  }
+  #count svg { display: block; }
+  #num {
+    font-family: var(--latin); font-size: 30px; line-height: 1; min-width: 1.1em; text-align: right;
+    font-variant-numeric: lining-nums tabular-nums; color: var(--ink);
+  }
+  #sep, #total {
+    font-family: var(--latin); font-size: 17px; color: var(--ink-soft);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  #sep { margin: 0 1px 0 3px; }
+  #count.pulse { animation: pulse 0.42s ease-out; }
+  @keyframes pulse {
+    0% { transform: scale(1); }
+    30% { transform: scale(1.07); background-color: var(--ochre-light); }
+    100% { transform: scale(1); }
+  }
+
+  #replay {
+    top: 16px; right: 18px; display: flex; align-items: center; gap: 7px;
+    font: inherit; font-size: 16px; letter-spacing: 2px; color: var(--ink);
+    padding: 8px 14px 8px 10px; cursor: pointer;
+  }
+  #replay:hover, #again:hover { background-color: var(--ochre-light); }
+  #replay:active, #again:active { transform: translateY(1px); box-shadow: none; }
+
+  #hint {
+    left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 16px; white-space: nowrap;
+    font-size: 15px; letter-spacing: 1px; padding: 7px 16px;
+    transition: opacity 1.2s;
+  }
+  #hint .k { display: flex; align-items: center; gap: 5px; }
+  #hint b {
+    font-family: var(--latin); font-size: 13px; font-weight: 400; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box;
+    background: var(--linen-deep); border: 1px solid var(--ink); border-radius: 3px;
+    box-shadow: 0 1px 0 var(--ink-soft);
+  }
+  #hint.dim { opacity: 0.4; }
+
+  #veil { position: fixed; inset: 0; z-index: 4; background: #ffe9a8; opacity: 0; pointer-events: none; }
+
+  #card {
+    position: fixed; z-index: 6; left: 50%; top: 54px; transform: translateX(-50%);
+    width: max-content; max-width: min(88vw, 580px);
+    text-align: center; padding: 30px 54px 30px;
+    transition: opacity 0.5s;
+  }
+  #card.hide { opacity: 0; pointer-events: none; }
+  #card .corner { position: absolute; width: 36px; height: 36px; }
+  #card .tl { left: 11px; top: 11px; }
+  #card .tr { right: 11px; top: 11px; transform: scaleX(-1); }
+  #card .bl { left: 11px; bottom: 11px; transform: scaleY(-1); }
+  #card .br { right: 11px; bottom: 11px; transform: scale(-1, -1); }
+  #card .emblem { display: block; width: 260px; height: 112px; margin: 0 auto 6px; }
+  #card[data-kind="start"] .em-finish, #card[data-kind="finish"] .em-start { display: none; }
+  #card h1 {
+    margin: 0; font-size: 44px; font-weight: 600; letter-spacing: 10px; text-indent: 10px; color: var(--ink);
+    white-space: nowrap;
+  }
+  #card #cardTag { margin: 6px 0 0; font-size: 15px; letter-spacing: 4px; text-indent: 4px; color: var(--ink-soft); }
+  #card .rule { display: block; margin: 12px auto 14px; }
+  #card p { margin: 7px 0; font-size: 17px; letter-spacing: 1px; color: var(--ink); }
+  #card p.big { font-size: 30px; font-weight: 600; color: var(--vermilion); letter-spacing: 2px; }
+  #card #cardSub { font-size: 15px; color: var(--ink-soft); max-width: 30em; margin: 6px auto 0; line-height: 1.7; }
+  #cardKeys {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px;
+    margin: 16px auto 0; padding-top: 14px; max-width: 30em;
+    border-top: 1px solid var(--ink-faint); font-size: 14px; letter-spacing: 1px;
+  }
+  #cardKeys span { display: flex; align-items: center; gap: 5px; }
+  #cardKeys b {
+    font-family: var(--latin); font-size: 13px; font-weight: 400; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box;
+    background: var(--linen-deep); border: 1px solid var(--ink); border-radius: 3px;
+    box-shadow: 0 1px 0 var(--ink-soft);
+  }
+  #go, #again {
+    position: relative; margin-top: 20px; display: inline-flex; align-items: center; gap: 8px;
+    font: inherit; font-size: 19px; letter-spacing: 6px; text-indent: 6px; color: var(--ink);
+    padding: 10px 30px 10px 24px; cursor: pointer;
+    background-color: var(--ochre-light);
+  }
+  #go:hover, #again:hover { background-color: var(--ochre); }
+  #go:active, #again:active { transform: translateY(1px); box-shadow: none; }
+  #scrim {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at 50% 42%, rgba(74, 59, 44, 0) 30%, rgba(74, 59, 44, 0.3) 100%);
+    transition: opacity 0.5s;
+  }
+  #card:not(.hide) ~ #scrim { opacity: 1; }
+
+  #loading {
+    position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 14px;
+    align-items: center; justify-content: center;
+    background: #c6ddf0; font-size: 22px; letter-spacing: 5px; color: var(--ink);
+  }
+  #loading.hide { display: none; }
+
+  #goal { position: fixed; z-index: 5; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+  #goal .ring { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; opacity: 0.9; }
+  #goal .arrow { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; opacity: 0; }
+  #goal.edge .arrow { opacity: 1; }
+  #goal.on .ring { left: -11px; top: -11px; width: 22px; height: 22px; opacity: 0.6; }
+  #goal .txt {
+    position: absolute; top: 22px; left: -70px; width: 140px; text-align: center;
+    font-size: 14px; letter-spacing: 1px; color: var(--linen);
+    text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink), 0 0 2px var(--ink);
+  }
+  #goal.on .txt { top: 15px; font-size: 12px; }
+
+  #pause, #lost {
+    position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
+    background: rgba(74, 59, 44, 0.34);
+  }
+  #pause.hide, #lost.hide { display: none; }
+  #pause .label, #lost .label {
+    position: relative; padding: 20px 40px 22px; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-size: 26px; font-weight: 600; letter-spacing: 6px; text-indent: 6px;
+  }
+  #pause small, #lost small {
+    display: block; margin-top: 8px; font-size: 15px; font-weight: 400; letter-spacing: 2px; color: var(--ink-soft);
+  }
+
+  #diag {
+    position: fixed; left: 12px; bottom: 12px; z-index: 11; display: none; white-space: pre;
+    font: 12px/1.5 Consolas, "Courier New", monospace; color: var(--ink);
+    background: var(--linen); border: 1px solid var(--ink); border-radius: 2px; padding: 6px 10px;
+  }
+  #fail {
+    position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; gap: 16px;
+    align-items: center; justify-content: center; padding: 30px; background: #c6ddf0;
+    font-size: 18px; text-align: center;
+  }
+  #fail p { margin: 0; max-width: 34em; white-space: pre-line; line-height: 1.7; }
+  #fail button {
+    position: relative; font: inherit; font-size: 18px; letter-spacing: 3px; color: var(--ink);
+    padding: 8px 26px; cursor: pointer;
+  }
+  @media (max-height: 560px) {
+    #card { top: 50px; padding: 18px 36px 20px; }
+    #card .emblem { width: 200px; height: 86px; margin-bottom: 2px; }
+    #card h1 { font-size: 30px; letter-spacing: 6px; text-indent: 6px; }
+    #card #cardTag { font-size: 13px; margin-top: 3px; }
+    #card .rule { margin: 8px auto 10px; }
+    #card p { font-size: 15px; margin: 5px 0; }
+    #card p.big { font-size: 23px; }
+    #card #cardSub { font-size: 13px; }
+    #cardKeys { margin-top: 10px; padding-top: 10px; font-size: 13px; gap: 6px 12px; }
+    #go, #again { margin-top: 12px; padding: 7px 22px 7px 17px; font-size: 16px; }
+  }
+  @media (max-width: 700px) {
+    #hint { font-size: 13px; gap: 10px; padding: 6px 10px; }
+    #card h1 { font-size: 26px; letter-spacing: 3px; text-indent: 3px; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-seed" viewBox="0 0 48 48">
+      <path d="M29.5 13C23 12 18.5 8 18 2.5c6.5.3 10.6 4.4 11.5 10.5z" fill="#2f5fae" stroke="#4a3b2c" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M30 12.5C28.5 5 34 1 42.5 2c.4 8-4.6 12-12.5 10.5z" fill="#4b82cf" stroke="#4a3b2c" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M11 41C4 30 8 16 22 11c8-3 16 3 16 11 0 12-14 22-27 19z" fill="#e3a021" stroke="#4a3b2c" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M13.5 36.5C9.5 28 12 18.5 21.5 14c-1.5 8-4 15-8 22.5z" fill="#f3c95c"/>
+      <path d="M12 41c12 2.6 26-7 26-19-2.6 8-12 16.6-26 19z" fill="#b9770f"/>
+      <path d="M12.5 39.5C18 30 24 21 29.5 13.5" fill="none" stroke="#4a3b2c" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-replay" viewBox="0 0 48 48">
+      <path d="M36.1 17A14 14 0 1 1 24 10" fill="none" stroke="#4a3b2c" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M23 3.2l11 6.8-11 6.8z" fill="#d99a1e" stroke="#4a3b2c" stroke-width="2.2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 48 48">
+      <rect x="13" y="11" width="8" height="26" rx="2" fill="#d99a1e" stroke="#4a3b2c" stroke-width="2.2"/>
+      <rect x="27" y="11" width="8" height="26" rx="2" fill="#d99a1e" stroke="#4a3b2c" stroke-width="2.2"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 48 48">
+      <path d="M24 5l15 17h-9.5v20h-11V22H9z" fill="#d99a1e" stroke="#4a3b2c" stroke-width="2.4" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-ear" viewBox="0 0 48 48">
+      <path d="M24 45V9" fill="none" stroke="#4a3b2c" stroke-width="2.2" stroke-linecap="round"/>
+      <g fill="#d99a1e" stroke="#4a3b2c" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M24 12c-4-3-5-7-4-10 3 2 5 6 4 10z"/>
+        <path d="M24 12c4-3 5-7 4-10-3 2-5 6-4 10z"/>
+        <path d="M24 20c-5-2-7-6-6-10 4 2 6 6 6 10z"/>
+        <path d="M24 20c5-2 7-6 6-10-4 2-6 6-6 10z"/>
+        <path d="M24 29c-5-2-7-6-6-10 4 2 6 6 6 10z"/>
+        <path d="M24 29c5-2 7-6 6-10-4 2-6 6-6 10z"/>
+        <path d="M24 38c-5-2-7-6-6-10 4 2 6 6 6 10z"/>
+        <path d="M24 38c5-2 7-6 6-10-4 2-6 6-6 10z"/>
+      </g>
+    </symbol>
+    <symbol id="i-sprig" viewBox="0 0 40 40">
+      <path d="M5 35C7 23 15 13 31 8" fill="none" stroke="#4a3b2c" stroke-width="1.5" stroke-linecap="round"/>
+      <g fill="#d99a1e" stroke="#4a3b2c" stroke-width="1.3" stroke-linejoin="round">
+        <path d="M11 27c-3-1-5-4-4-7 3 1 5 4 4 7z"/>
+        <path d="M11 27c1 3 4 5 7 4-1-3-4-5-7-4z"/>
+        <path d="M19 18c-3-1-5-4-4-7 3 1 5 4 4 7z"/>
+        <path d="M19 18c1 3 4 5 7 4-1-3-4-5-7-4z"/>
+        <path d="M28 10c-2-1-3-3-2-6 2 1 3 3 2 6z"/>
+        <path d="M28 10c2 1 4 1 6-1-2-1-4-1-6 1z"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<canvas id="view"></canvas>
+<div id="veil"></div>
+
+<div id="count" class="hud label" aria-live="polite">
+  <svg width="32" height="32" aria-hidden="true"><use href="#i-seed"/></svg>
+  <span id="num">0</span><span id="sep">/</span><span id="total">0</span>
+</div>
+
+<button id="replay" class="hud label" type="button">
+  <svg width="20" height="20" aria-hidden="true"><use href="#i-replay"/></svg>重玩
+</button>
+
+<div id="hint" class="hud label">
+  <span class="k"><b>←</b><b>→</b>转向</span>
+  <span class="k"><b>↑</b>爬升</span>
+  <span class="k"><b>↓</b>俯冲</span>
+  <span class="k"><b>空格</b>加速</span>
+  <span class="k"><b>Shift</b>减速</span>
+  <span class="k"><b>P</b>暂停</span>
+</div>
+
+<div id="goal">
+  <svg class="ring" viewBox="0 0 34 34" aria-hidden="true">
+    <circle cx="17" cy="17" r="14" fill="none" stroke="#f2e8d0" stroke-width="2.4" stroke-dasharray="9 6"/>
+  </svg>
+  <svg class="arrow" id="goalArrow" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-arrow"/></svg>
+  <div class="txt" id="goalTxt"></div>
+</div>
+
+<div id="pause" class="hide"><div class="label"><svg width="26" height="26" aria-hidden="true"><use href="#i-pause"/></svg><span>暂停<small>按 P 或 Esc 继续</small></span></div></div>
+<div id="lost" class="hide"><div class="label">画面被显卡重置了<small>正在恢复…</small></div></div>
+<div id="diag"></div>
+
+<div id="card" class="label" data-kind="start">
+  <svg class="corner tl" viewBox="0 0 40 40" aria-hidden="true"><use href="#i-sprig"/></svg>
+  <svg class="corner tr" viewBox="0 0 40 40" aria-hidden="true"><use href="#i-sprig"/></svg>
+  <svg class="corner bl" viewBox="0 0 40 40" aria-hidden="true"><use href="#i-sprig"/></svg>
+  <svg class="corner br" viewBox="0 0 40 40" aria-hidden="true"><use href="#i-sprig"/></svg>
+
+  <svg class="emblem" viewBox="0 0 260 112" aria-hidden="true">
+    <g class="em-start">
+      <path d="M47 98A83 83 0 0 1 213 98" fill="none" stroke="#4a3b2c" stroke-width="1.4"/>
+      <path d="M52 98A78 78 0 0 1 208 98" fill="none" stroke="#d99a1e" stroke-width="9"/>
+      <path d="M62 98A68 68 0 0 1 198 98" fill="none" stroke="#2f5fae" stroke-width="9"/>
+      <path d="M72 98A58 58 0 0 1 188 98" fill="none" stroke="#9cc3ee" stroke-width="9"/>
+      <path d="M26 98H234" fill="none" stroke="#4a3b2c" stroke-width="1.6" stroke-linecap="round"/>
+      <use href="#i-ear" x="20" y="52" width="44" height="44"/>
+      <use href="#i-ear" x="196" y="52" width="44" height="44"/>
+      <g transform="translate(130 58)">
+        <path d="M-5 1C-24-11-46-11-60-2c15 5 35 7 55 3z" fill="#eef3fb" stroke="#4a3b2c" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M5 1C24-11 46-11 60-2c-15 5-35 7-55 3z" fill="#eef3fb" stroke="#4a3b2c" stroke-width="1.6" stroke-linejoin="round"/>
+        <ellipse cx="0" cy="3" rx="8" ry="5.5" fill="#d99a1e" stroke="#4a3b2c" stroke-width="1.6"/>
+        <circle cx="0" cy="-4" r="4.6" fill="#2f4a44" stroke="#4a3b2c" stroke-width="1.4"/>
+      </g>
+    </g>
+    <g class="em-finish">
+      <circle cx="130" cy="58" r="40" fill="#f0c456" opacity=".5"/>
+      <g transform="translate(130 104)">
+        <use href="#i-ear" x="-40" y="-75" width="80" height="80" transform="rotate(-30)"/>
+        <use href="#i-ear" x="-40" y="-75" width="80" height="80" transform="rotate(-15)"/>
+        <use href="#i-ear" x="-40" y="-75" width="80" height="80"/>
+        <use href="#i-ear" x="-40" y="-75" width="80" height="80" transform="rotate(15)"/>
+        <use href="#i-ear" x="-40" y="-75" width="80" height="80" transform="rotate(30)"/>
+        <rect x="-17" y="-22" width="34" height="9" rx="2" fill="#bf4a2a" stroke="#4a3b2c" stroke-width="1.5"/>
+      </g>
+      <path d="M26 104H234" fill="none" stroke="#4a3b2c" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+  </svg>
+
+  <h1 id="cardTitle">飞进梵高的田野</h1>
+  <p id="cardTag">一条航线 · 二十六颗日光麦种</p>
+  <svg class="rule" width="190" height="18" viewBox="0 0 190 18" aria-hidden="true">
+    <path d="M3 10c30-5 62 3 92-1s60-6 92-2" fill="none" stroke="#d99a1e" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M12 14c28-3 58 2 86-1" fill="none" stroke="#4a3b2c" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
+  </svg>
+  <p id="cardText">贴着麦田起飞，钻进果园，穿过石桥拱门，掠过红瓦小村，飞进彩虹门</p>
+  <p id="cardSub">方向键或 WASD 控制飞行，空格加速，Shift 减速</p>
+  <div id="cardKeys">
+    <span><b>←</b><b>→</b>转向</span>
+    <span><b>↑</b>爬升</span>
+    <span><b>↓</b>俯冲</span>
+    <span><b>空格</b>加速</span>
+    <span><b>Shift</b>减速</span>
+    <span><b>P</b>暂停</span>
+  </div>
+  <button id="go" class="label" type="button">起飞</button>
+  <button id="again" class="label" type="button" style="display:none">
+    <svg width="20" height="20" aria-hidden="true"><use href="#i-replay"/></svg>再飞一次
+  </button>
+</div>
+<div id="scrim"></div>
+
+<div id="loading">
+  <svg width="46" height="46" aria-hidden="true"><use href="#i-ear"/></svg>
+  正在铺开田野…
+</div>
+<div id="fail"></div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

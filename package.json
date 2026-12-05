@@ -1,0 +1,19 @@
+{
+  "name": "van-gogh-field",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "飞进梵高的田野 — 浏览器第三人称 3D 飞行收集小游戏",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs",
+    "playtest": "node tools/playtest.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.0.0"
+  }
+}
